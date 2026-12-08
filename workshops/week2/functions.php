@@ -2,7 +2,7 @@
 
 function formatDuration($weeks)
 {
-    return $weeks == 1 ? "1 week" : $weeks . " weeks";
+    return $weeks === 1 ? "1 week" : $weeks . " weeks";
 }
 
 function getCoursesByLevel($courses, $level)
@@ -19,8 +19,8 @@ function getCourseSummaries($courses)
         fn($course) =>
         $course["title"] .
         " (" .
-        formatDuration((int)$course["category"]["Length"]) .
-        ")",
+        $course["category"]["Length"] .
+        " weeks)",
         $courses
     );
 }
