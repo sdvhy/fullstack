@@ -3,6 +3,55 @@
 require __DIR__ . '/connect.php';
 require __DIR__ . '/functions.php';
 
+$courseStmt = $pdo->query(
+    "SELECT CourseID, Title, Description, Level, Length
+     FROM Course
+     ORDER BY CourseID"
+);
+
+$courses = $courseStmt->fetchAll();
+
+$featuredCourses = [];
+
+foreach ($courses as $course) {
+
+    $image = "html.webp";
+    $alt = "HTML and CSS learning";
+
+    if ($course["Title"] === "Programming") {
+        $image = "programming.jpg";
+        $alt = "Programming tutorial";
+    }
+
+    if ($course["Title"] === "Database Systems") {
+        $image = "database.jpg";
+        $alt = "Database learning";
+    }
+
+    $featuredCourses[] = [
+        "title" => $course["Title"],
+        "description" => $course["Description"],
+        "image" => $image,
+        "alt" => $alt,
+        "category" => [
+            "Level" => $course["Level"],
+            "Length" => (int)$course["Length"]
+        ]
+    ];
+}
+
+$beginnerCourses = getCoursesByLevel(
+    $featuredCourses,
+    "Beginner"
+);
+
+$courseSummaries = getCourseSummaries($featuredCourses);
+
+$totalWeeks = getTotalWeeks($featuredCourses);
+
+
+// Week 4 search and filtering
+
 $search = trim($_GET['q'] ?? '');
 
 $courseId = filter_var(
@@ -18,27 +67,27 @@ $where = [];
 $params = [];
 
 if ($search !== '') {
-    $where[] = 'r.Title LIKE :search';
-    $params['search'] = '%' . $search . '%';
+    $where[] = "r.Title LIKE :search";
+    $params['search'] = "%" . $search . "%";
 }
 
 if ($courseId !== false && $courseId > 0) {
-    $where[] = 'r.CourseID = :course';
+    $where[] = "r.CourseID = :course";
     $params['course'] = $courseId;
 }
 
 $whereSql = $where
-    ? ' WHERE ' . implode(' AND ', $where)
-    : '';
+    ? " WHERE " . implode(" AND ", $where)
+    : "";
 
-$fromSql = '
+$fromSql = "
     FROM Resource r
     INNER JOIN Course c
     ON r.CourseID = c.CourseID
-';
+";
 
 $count = $pdo->prepare(
-    'SELECT COUNT(*)' . $fromSql . $whereSql
+    "SELECT COUNT(*)" . $fromSql . $whereSql
 );
 
 $count->execute($params);
@@ -54,18 +103,18 @@ $page = min($page, $totalPages);
 
 $offset = ($page - 1) * $perPage;
 
-$sql = '
+$sql = "
     SELECT
         r.ResourceID,
         r.Title,
         r.ResourceType,
         r.ThumbnailFile,
         c.Title AS CourseName
-'
+"
 . $fromSql
 . $whereSql
-. ' ORDER BY r.ResourceID DESC
-    LIMIT :limit OFFSET :offset';
+. " ORDER BY r.ResourceID DESC
+    LIMIT :limit OFFSET :offset";
 
 $stmt = $pdo->prepare($sql);
 
@@ -73,27 +122,12 @@ foreach ($params as $key => $value) {
     $stmt->bindValue(':' . $key, $value);
 }
 
-$stmt->bindValue(
-    ':limit',
-    $perPage,
-    PDO::PARAM_INT
-);
-
-$stmt->bindValue(
-    ':offset',
-    $offset,
-    PDO::PARAM_INT
-);
+$stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+$stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
 
 $stmt->execute();
 
 $resources = $stmt->fetchAll();
-
-$courses = $pdo->query(
-    'SELECT CourseID, Title
-     FROM Course
-     ORDER BY Title'
-)->fetchAll();
 
 ?>
 
@@ -102,6 +136,7 @@ $courses = $pdo->query(
 
 <head>
     <meta charset="UTF-8">
+
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
 
@@ -112,169 +147,361 @@ $courses = $pdo->query(
 
 <body>
 
-<header>
-    <h1>Student Learning Resource Platform</h1>
-    <p>Learning resources for students</p>
-</header>
+    <header>
+        <h1>Student Learning Resource Platform</h1>
+        <p>Learning resources for students</p>
+    </header>
 
-<nav>
-    <ul>
-        <li><a href="index.php">Home</a></li>
-        <li><a href="#resources">Resources</a></li>
-        <li><a href="add.php">Add Resource</a></li>
-    </ul>
-</nav>
+    <nav>
+        <ul>
+            <li><a href="#home">Home</a></li>
+            <li><a href="#subjects">Subjects</a></li>
+            <li><a href="#resources">Resources</a></li>
+            <li><a href="#announcements">Announcements</a></li>
+            <li><a href="add.php">Add Resource</a></li>
+        </ul>
+    </nav>
 
-<main class="container">
+    <main class="container">
 
-<div class="content">
+        <div class="content">
 
-<section class="full">
+            <section id="home" class="full">
 
-    <h2>Welcome</h2>
+                <h2>Welcome</h2>
 
-    <p>
-        Welcome to the Student Learning Resource Platform.
-        Students can access learning materials and resources.
-    </p>
+                <p>
+                    Welcome to the Student Learning Resource Platform.
+                    Students can access learning materials, tutorials,
+                    videos and study resources.
+                </p>
 
-</section>
+            </section>
 
-<section id="resources" class="full">
 
-    <h2>Study Resources</h2>
+            <section id="subjects">
 
-    <form method="get" action="index.php">
+                <h2>Available Subjects</h2>
 
-        <input
-            type="search"
-            name="q"
-            placeholder="Search resources"
-            value="<?= htmlspecialchars($search) ?>"
-        >
+                <div class="cards">
 
-        <select name="course">
+                    <?php foreach ($featuredCourses as $course): ?>
 
-            <option value="">All Courses</option>
+                        <article>
 
-            <?php foreach ($courses as $c): ?>
+                            <img
+                                src="<?= htmlspecialchars($course['image']) ?>"
+                                alt="<?= htmlspecialchars($course['alt']) ?>"
+                            >
 
-                <option
-                    value="<?= (int)$c['CourseID'] ?>"
-                    <?= (int)$c['CourseID'] === $courseId
-                        ? 'selected'
-                        : '' ?>
-                >
-                    <?= htmlspecialchars($c['Title']) ?>
-                </option>
+                            <h3>
+                                <?= htmlspecialchars($course['title']) ?>
+                            </h3>
 
-            <?php endforeach; ?>
+                            <p>
+                                <?= htmlspecialchars($course['description']) ?>
+                            </p>
 
-        </select>
+                        </article>
 
-        <button type="submit">Search</button>
+                    <?php endforeach; ?>
 
-        <a href="index.php">Reset</a>
+                </div>
 
-    </form>
+            </section>
 
-    <div class="cards">
 
-        <?php if (!$resources): ?>
+            <section>
 
-            <p>No records found.</p>
+                <h2>Beginner Courses</h2>
 
-        <?php endif; ?>
+                <div class="cards">
 
-        <?php foreach ($resources as $row): ?>
+                    <?php foreach ($beginnerCourses as $course): ?>
 
-            <article>
+                        <article>
 
-                <?php if (!empty($row['ThumbnailFile'])): ?>
+                            <h3>
+                                <?= htmlspecialchars($course['title']) ?>
+                            </h3>
+
+                            <p>
+                                <?= htmlspecialchars($course['description']) ?>
+                            </p>
+
+                        </article>
+
+                    <?php endforeach; ?>
+
+                </div>
+
+            </section>
+
+
+            <section>
+
+                <h2>Course At A Glance</h2>
+
+                <ul>
+
+                    <?php foreach ($courseSummaries as $summary): ?>
+
+                        <li>
+                            <?= htmlspecialchars($summary) ?>
+                        </li>
+
+                    <?php endforeach; ?>
+
+                </ul>
+
+            </section>
+
+
+            <section>
+
+                <h2>Total Study Time</h2>
+
+                <p>
+                    Total study time:
+                    <?= formatDuration($totalWeeks); ?>
+                </p>
+
+            </section>
+
+
+            <section id="resources">
+
+                <h2>Study Resources</h2>
+
+                <figure>
 
                     <img
-                        src="uploads/<?= rawurlencode($row['ThumbnailFile']) ?>"
-                        alt="<?= htmlspecialchars($row['Title']) ?>"
+                        src="students.jpg"
+                        alt="Students studying together"
                     >
 
-                <?php endif; ?>
+                    <figcaption>
+                        Students using online learning resources.
+                    </figcaption>
 
-                <h3>
-                    <?= htmlspecialchars($row['Title']) ?>
-                </h3>
+                </figure>
+
+                <h3>Useful Resources</h3>
+
+                <ul>
+                    <li><a href="#">Lecture Notes</a></li>
+                    <li><a href="#">Past Papers</a></li>
+                    <li><a href="#">Tutorial Sheets</a></li>
+                    <li><a href="#">Lab Exercises</a></li>
+                </ul>
+
+            </section>
+
+
+            <section>
+
+                <h2>Video Tutorial</h2>
+
+                <video controls width="100%">
+
+                    <source
+                        src="tutorial.mp4"
+                        type="video/mp4"
+                    >
+
+                    Your browser does not support the video tag.
+
+                </video>
+
+            </section>
+
+
+            <section>
+
+                <h2>Audio Learning</h2>
+
+                <audio controls>
+
+                    <source
+                        src="lesson.mp3"
+                        type="audio/mpeg"
+                    >
+
+                    Your browser does not support the audio tag.
+
+                </audio>
+
+            </section>
+
+
+            <section id="announcements" class="full">
+
+                <h2>Announcements</h2>
+
+                <article>
+                    <h3>Workshop Deadline</h3>
+                    <p>Submit your workshop before the deadline.</p>
+                </article>
+
+                <article>
+                    <h3>New Study Materials</h3>
+                    <p>Additional resources have been uploaded.</p>
+                </article>
+
+            </section>
+
+
+            <section class="full">
+
+                <h2>Manage Learning Resources</h2>
 
                 <p>
-                    <?= htmlspecialchars($row['ResourceType'] ?? '') ?>
+                    Search, add, edit and delete learning resources.
                 </p>
 
                 <p>
-                    Course:
-                    <?= htmlspecialchars($row['CourseName']) ?>
+                    <a href="add.php">Add New Resource</a>
                 </p>
 
-                <a href="edit.php?id=<?= (int)$row['ResourceID'] ?>">
-                    Edit
-                </a>
+                <form method="get" action="index.php">
 
-                <a href="delete.php?id=<?= (int)$row['ResourceID'] ?>">
-                    Delete
-                </a>
+                    <input
+                        type="search"
+                        name="q"
+                        placeholder="Search resources"
+                        value="<?= htmlspecialchars($search) ?>"
+                    >
 
-            </article>
+                    <select name="course">
 
-        <?php endforeach; ?>
+                        <option value="">All Courses</option>
 
-    </div>
+                        <?php foreach ($courses as $c): ?>
 
-    <div class="pagination">
+                            <option
+                                value="<?= (int)$c['CourseID'] ?>"
+                                <?= (int)$c['CourseID'] === $courseId
+                                    ? 'selected'
+                                    : '' ?>
+                            >
+                                <?= htmlspecialchars($c['Title']) ?>
+                            </option>
 
-        <?php for ($i = 1; $i <= $totalPages; $i++): ?>
+                        <?php endforeach; ?>
 
-            <?php
+                    </select>
 
-            $linkParams = ['page' => $i];
+                    <button type="submit">Search</button>
 
-            if ($search !== '') {
-                $linkParams['q'] = $search;
-            }
+                    <a href="index.php">Reset</a>
 
-            if ($courseId !== false && $courseId > 0) {
-                $linkParams['course'] = $courseId;
-            }
+                </form>
 
-            $url = 'index.php?' .
-                http_build_query($linkParams);
 
-            ?>
+                <div class="cards">
 
-            <a href="<?= htmlspecialchars($url) ?>">
-                <?= $i ?>
-            </a>
+                    <?php if (!$resources): ?>
 
-        <?php endfor; ?>
+                        <p>No records found.</p>
 
-    </div>
+                    <?php endif; ?>
 
-</section>
 
-</div>
+                    <?php foreach ($resources as $row): ?>
 
-<aside>
+                        <article>
 
-    <h2>Quick Links</h2>
+                            <?php if (!empty($row['ThumbnailFile'])): ?>
 
-    <ul>
-        <li><a href="index.php">Resources</a></li>
-        <li><a href="add.php">Add Resource</a></li>
-    </ul>
+                                <img
+                                    src="uploads/<?= rawurlencode($row['ThumbnailFile']) ?>"
+                                    alt="<?= htmlspecialchars($row['Title']) ?>"
+                                >
 
-</aside>
+                            <?php endif; ?>
 
-</main>
+                            <h3>
+                                <?= htmlspecialchars($row['Title']) ?>
+                            </h3>
 
-<footer>
-    <p>© 2026 Student Learning Resource Platform</p>
-</footer>
+                            <p>
+                                <?= htmlspecialchars($row['ResourceType'] ?? '') ?>
+                            </p>
+
+                            <p>
+                                Course:
+                                <?= htmlspecialchars($row['CourseName']) ?>
+                            </p>
+
+                            <a href="edit.php?id=<?= (int)$row['ResourceID'] ?>">
+                                Edit
+                            </a>
+
+                            <a href="delete.php?id=<?= (int)$row['ResourceID'] ?>">
+                                Delete
+                            </a>
+
+                        </article>
+
+                    <?php endforeach; ?>
+
+                </div>
+
+
+                <div class="pagination">
+
+                    <?php for ($i = 1; $i <= $totalPages; $i++): ?>
+
+                        <?php
+
+                        $linkParams = ['page' => $i];
+
+                        if ($search !== '') {
+                            $linkParams['q'] = $search;
+                        }
+
+                        if ($courseId !== false && $courseId > 0) {
+                            $linkParams['course'] = $courseId;
+                        }
+
+                        $url = 'index.php?' .
+                            http_build_query($linkParams);
+
+                        ?>
+
+                        <a href="<?= htmlspecialchars($url) ?>">
+                            <?= $i ?>
+                        </a>
+
+                    <?php endfor; ?>
+
+                </div>
+
+            </section>
+
+        </div>
+
+
+        <aside>
+
+            <h2>Quick Links</h2>
+
+            <ul>
+                <li><a href="#">Moodle</a></li>
+                <li><a href="#">Library</a></li>
+                <li><a href="#">Student Portal</a></li>
+                <li><a href="#">Help Desk</a></li>
+                <li><a href="add.php">Add Resource</a></li>
+            </ul>
+
+        </aside>
+
+    </main>
+
+
+    <footer>
+        <p>© 2026 Student Learning Resource Platform</p>
+    </footer>
 
 </body>
 
